@@ -1,0 +1,7 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  // Private deck, all boards, and round state are only accessible to the callable backend.
+  match /{document=**} { allow read, write: if false; }
+ }
+}
