@@ -5,7 +5,7 @@ A mobile-friendly original simultaneous neighborhood planning game, built for ga
 Run `python -m http.server 8000` in the repository, then open http://localhost:8000/docs/. Solo mode works without Firebase and saves automatically on the same browser. Modern browsers and an internet connection are required for online play.
 
 ## Game rules
-Alder & Avenue has three streets with 8, 9, and 10 lots, each with one fixed address. Choose one of three shared number/project offers per round. Tap an eligible empty lot, continue to the special ability, select its target, then apply or skip the action. Undo is available until the turn is confirmed. Addresses increase left to right; the Bis action is the only way to duplicate an address. Pool-marked lots have blue circles. Boundary markers divide streets into estates.
+Alder & Avenue has three streets with 8, 9, and 10 lots, each with one fixed address. Choose one of three shared number/project offers per round (or press 1–3). Tap a glowing lot to place the address; the project step opens right away. Pick its target on the board or from the chips, then confirm or skip the project. Undo (or Esc) is available until the turn is confirmed, and Enter confirms. Addresses increase left to right; the Bis action is the only way to duplicate an address. Pool-marked lots have blue circles. Boundary markers divide streets into estates.
 
 - **Swimming pool:** build at the pool-ready lot you just numbered. Each pool scores 3 points, plus 4 for every three pools.
 - **Park:** add to the street of your placement. Each scores 2 points; filling a street's park track grants 5 extra.
