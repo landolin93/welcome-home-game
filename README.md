@@ -23,17 +23,7 @@ The static application is in `docs/`. In **Settings > Pages**, choose **Deploy f
 1. In https://console.firebase.google.com/ create a **personal** Firebase project. Set up the Web app, enable Anonymous sign-in under Authentication, and create a Cloud Firestore database in production mode. Add `landolin93.github.io` as an authorized domain if necessary.
 2. Cloud Functions deployment needs the billing-enabled Blaze plan; configure budget alerts (not a hard spending cap) and check charges. This app uses callable functions in us-central1, with maxInstances 6.
 3. Copy only the Web app's public client configuration from Project Settings into `docs/config.js` (replace `null`). Never commit service account keys, admin SDK secrets, tokens, or billing credentials.
-4. Install Node.js 22 and Firebase CLI. From the repo run:
-   ```bash
-   npm install -g firebase-tools
-   firebase login
-   firebase use --add
-   cd functions
-   npm install
-   cd ..
-   firebase deploy --only firestore:rules,functions
-   ```
-   Confirm the selected project is the intended personal project before deploying. The included rules deny all direct client access; the callable backend uses Admin SDK transactions and authenticates each operation. If reusing a Firebase project with another app, **do not deploy these deny-all rules over existing rules**; create a dedicated project instead.
+4. Deploy the backend with GitHub Actions (no installs needed): in Google Cloud Console > IAM & Admin > Service Accounts for this project, create a service account with the roles **Firebase Admin**, **Cloud Functions Admin**, **Cloud Run Admin**, **Service Account User** and **Cloud Build Editor**, then create a JSON key and download it. In GitHub > Settings > Secrets and variables > Actions, add the secret `FIREBASE_SERVICE_ACCOUNT` (paste the whole JSON file) and the variable `FIREBASE_PROJECT_ID`. Delete the downloaded key file afterwards. Then open the Actions tab, choose **Deploy Firebase backend** and **Run workflow**. It also runs automatically when server files change on main. (Alternatively, with Node.js 22 and the Firebase CLI installed, run `cd functions && npm install && cd .. && firebase deploy --only functions,firestore:rules --project YOUR_PROJECT_ID`.)
 5. Commit the edited public config to main. Wait for GitHub Pages to publish. Open the game, host a room, use an invite link/QR on another phone, and start the game.
 6. Anonymous auth and browser storage preserve identity on refresh/reconnect. Clearing browser storage or switching devices loses that anonymous identity. QR generation is local browser-side through the pinned QR library loaded from jsDelivr; the game also supports manual room codes and copyable URLs.
 

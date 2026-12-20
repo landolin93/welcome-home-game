@@ -1,0 +1,36 @@
+# Deploys the multiplayer backend (Cloud Function + Firestore rules) to Firebase.
+# Runs when server files change on main, or by hand from the Actions tab ("Run workflow").
+# Needs two settings in GitHub > Settings > Secrets and variables > Actions:
+#   Variable FIREBASE_PROJECT_ID       e.g. alder-avenue-1234
+#   Secret   FIREBASE_SERVICE_ACCOUNT  the full JSON key file of a Firebase service account
+name: Deploy Firebase backend
+on:
+  push:
+    branches: [main]
+    paths: ['functions/**', 'firestore.rules', 'firebase.json', '.github/workflows/firebase.yml']
+  workflow_dispatch:
+concurrency: firebase-deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ vars.FIREBASE_PROJECT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run rules tests
+        run: node --test test/engine.test.mjs
+      - name: Install function dependencies
+        working-directory: functions
+        run: npm install --omit=dev --no-audit --no-fund
+      - name: Deploy to Firebase
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret first."; exit 1; fi
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/service-account.json"
+          printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          npx --yes firebase-tools@latest deploy --only functions,firestore:rules --project "$PROJECT_ID" --non-interactive --force
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
