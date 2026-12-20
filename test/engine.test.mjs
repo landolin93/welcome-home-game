@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {STREETS,LOTS,ACTIONS,NUMBER_COUNTS,PLANS,POOL_TRACK,BIS_TRACK,REFUSAL_TRACK,ESTATE_TRACK,makeCards,makeDeal,dealOffers,advanceDeal,makePlans,newBoard,legal,legalNumbers,hasMove,placeAddress,actionTargets,applyMove,estateList,checkPlans,isOver,score,tempBonuses,soloTempBonus,compareRank,newSolo,soloOffers,soloPlay,newRoom,changeRoom,view} from '../functions/engine.mjs';
+import {STREETS,LOTS,ACTIONS,NUMBER_COUNTS,PLANS,POOL_TRACK,BIS_TRACK,REFUSAL_TRACK,ESTATE_TRACK,makeCards,makeDeal,dealOffers,advanceDeal,makePlans,newBoard,legal,legalNumbers,hasMove,placeAddress,actionTargets,applyMove,estateList,checkPlans,isOver,score,tempBonuses,soloTempBonus,compareRank,newSolo,soloOffers,soloPlay,turnsLeft,completesFirst,newRoom,changeRoom,view,location} from '../functions/engine.mjs';
 const turn=(b,a,n,index,target=null)=>applyMove(b,[{a,n}],{choice:0,n,index,target});
 // Seeded random so simulations are repeatable.
 const seeded=(s=1)=>()=>(s=(s*16807)%2147483647)/2147483647;
@@ -84,12 +84,33 @@ test('ties: most completed estates, then most 1-house estates',()=>{
  assert.deepEqual([a,b,c].sort(compareRank),[c,b,a]);
 });
 
-test('solo: draw 3, number from one card and effect from another, Solo card approves plans, ends when deck runs out',()=>{
- const s=newSolo(seeded(7));assert.equal(s.draw.length,3);assert.equal(soloOffers(s).length,6);assert.ok(soloOffers(s).every(o=>o.num!==o.eff));
- const solo=s.cards.findIndex(c=>c.solo);assert.ok(solo>=40);
- let turns=0;while(s.phase==='playing'){const o=soloOffers(s);let m={pass:true};outer:for(let j=0;j<o.length;j++)for(const n of legalNumbers(o[j],s.board))for(let k=0;k<LOTS;k++)if(legal(s.board,k,n)){m={choice:j,n,index:k};const t=actionTargets(placeAddress(s.board,o,m),o[j],m);m.target=t[0]?.id??null;break outer}
-  soloPlay(s,m);if(++turns>40)break}
- assert.ok(turns<=27);assert.ok(s.phase==='finished'||isOver(s.board));
+// Test player: place each number where it fits proportionally along a street, to avoid early refusals.
+const firstMove=(b,o)=>{let best=null;for(let j=0;j<o.length;j++)for(const n of legalNumbers(o[j],b))for(let k=0;k<LOTS;k++)if(legal(b,k,n)){const x=location(k),cost=Math.abs(x.i/(x.row.size-1)-n/17);if(!best||cost<best.cost)best={cost,m:{choice:j,n,index:k}}}if(!best)return {pass:true};const m=best.m,t=actionTargets(placeAddress(b,o,m),o[m.choice],m);m.target=t[0]?.id??null;return m};
+
+test('solo: three number+effect pairs like multiplayer, Solo card in a bottom half, ends when a stack runs out',()=>{
+ const s=newSolo(seeded(7));const o=soloOffers(s);assert.equal(o.length,3);o.forEach((x,i)=>{assert.equal(x.a,s.stacks[i][0].a);assert.equal(x.n,s.stacks[i][1].n)});
+ const k=s.stacks.findIndex(st=>st.some(c=>c.solo));assert.ok(k>=0);assert.ok(s.stacks[k].findIndex(c=>c.solo)>=14,'Solo card is in the bottom half');
+ assert.equal(s.stacks.flat().filter(c=>!c.solo).length,81);assert.equal(turnsLeft(s),26);
+ let turns=0;while(s.phase==='playing'&&turns<60){soloPlay(s,firstMove(s.board,soloOffers(s)));turns++}
+ assert.equal(s.phase,'finished');assert.ok(turns<=26);
+});
+
+test('solo: Solo card turning up approves plans',()=>{for(const seed of [4,12,31]){const s=newSolo(seeded(seed));let turns=0;while(!s.approved&&s.phase==='playing'){soloPlay(s,firstMove(s.board,soloOffers(s)));turns++}assert.equal(s.approved,true);assert.ok(turns>=12,'Solo card is in the second half');assert.ok(!s.stacks.flat().some(c=>c.solo))}});
+
+test('first to complete a plan may reshuffle the deck (solo and multiplayer)',()=>{
+ // Set up a board one house away from plan 1d (two 4-house estates).
+ const setup=b=>{for(const i of [0,1,2,3])b.lots[i]={n:i};for(const i of [10,11,12])b.lots[i]={n:i};b.boundaries[3]=true;b.boundaries[13]=true;return b};
+ const s=newSolo(seeded(9));s.plans=['1d','2a','3a'];setup(s.board);s.stacks[0][1]={n:13,a:'park'};s.stacks[0][0]={n:1,a:'park'};
+ const m={choice:0,n:13,index:13,target:'1'};assert.equal(completesFirst(s.board,soloOffers(s),m,s.plans,[false,false,false]),true);
+ assert.equal(completesFirst(s.board,soloOffers(s),m,s.plans,[true,true,true]),false,'not after the plan is approved');
+ const before=JSON.stringify(s.stacks);soloPlay(s,{...m,reshuffle:true},seeded(2));assert.equal(s.reshuffles,1);assert.notEqual(JSON.stringify(s.stacks),before);assert.equal(s.stacks.flat().filter(c=>!c.solo).length,81);assert.ok(s.stacks.some(st=>st.some(c=>c.solo)),'Solo card goes back in while unseen');
+ // Asking to reshuffle without completing a plan first does nothing.
+ const t=newSolo(seeded(3)),top=t.stacks.map(st=>st[2]);soloPlay(t,{...firstMove(t.board,soloOffers(t)),reshuffle:true});assert.equal(t.reshuffles,0);assert.deepEqual(t.stacks.map(st=>st[1]),top);
+ // Multiplayer: the first finisher's request deals three new stacks next turn.
+ const r=newRoom({code:'ABCDEF',uid:'h',name:'Host',seconds:0,random:seeded(5)});changeRoom(r,'p','join',{name:'P'});changeRoom(r,'h','start',{},1);r.plans=['1d','2a','3a'];setup(r.players.h.board);
+ r.deal.cards[1]={n:13,a:'park'};const o=dealOffers(r.deal);assert.equal(o[0].n,13);
+ changeRoom(r,'h','submit',{round:0,move:{choice:0,n:13,index:13,target:null,reshuffle:true}},2);changeRoom(r,'p','submit',{round:0,move:firstMove(r.players.p.board,o)},2);
+ const old=JSON.stringify(r.deal.cards);changeRoom(r,'h','next',{round:0},3,seeded(8));assert.equal(r.deal.t,0);assert.notEqual(JSON.stringify(r.deal.cards),old);assert.equal(view(r,'p').reshuffled,true);assert.equal(r.approved[0],true);
 });
 
 test('20-player room: simultaneous turns, privacy, plans approval and end of game',()=>{

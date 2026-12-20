@@ -92,18 +92,26 @@ export const soloTempBonus=b=>b.temps>=SOLO_TEMP_MIN?TEMP_BONUS[0]:0;
 export function rankKey(s){return [s.total,s.estates,...s.estateCounts]}
 export function compareRank(a,b){const x=rankKey(a),y=rankKey(b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return y[i]-x[i];return 0}
 
-// Solo variant: 81 cards in two halves with the Solo card shuffled into the bottom half.
-// Each turn draw 3 cards; use one card's number with a different card's effect.
-export function newSolo(random=Math.random){const cards=makeCards(random),top=cards.slice(0,40),bottom=shuffle([...cards.slice(40),{solo:true}],random);const s={phase:'playing',round:0,board:newBoard(),cards:[...top,...bottom],pos:0,draw:[],plans:makePlans(random),approved:false,v:4};soloDraw(s);return s}
-function soloDraw(s){const draw=[];while(draw.length<3&&s.pos<s.cards.length){const c=s.cards[s.pos++];if(c.solo)s.approved=true;else draw.push(c)}s.draw=draw;if(draw.length<3)s.phase='finished';return s}
-export function soloOffers(s){const out=[];s.draw.forEach((c,i)=>s.draw.forEach((d,j)=>{if(i!==j)out.push({n:c.n,a:d.a,num:i,eff:j})}));return out}
-export function soloPlay(s,m){if(s.phase!=='playing')throw Error('The game is over.');const o=soloOffers(s);s.board=applyMove(s.board,o,m);checkPlans(s.board,s.plans,[s.approved,s.approved,s.approved]);s.round++;if(isOver(s.board))s.phase='finished';else soloDraw(s);return s}
-export const cardsLeft=s=>s.cards.slice(s.pos).filter(c=>!c.solo).length;
-
+// Solo: the same three stacks of number + effect pairs as multiplayer; pick one pair per turn.
+// The Solo card sits in the bottom half of one stack. When it turns up, plans are "approved"
+// (only the lower score is possible). The game also ends when a stack runs out.
+// stacks[i][0] is the flipped card (its effect is shown), stacks[i][1] shows the number.
+function soloStacks(random,withSolo){const c=makeCards(random),st=[0,1,2].map(i=>c.slice(i*STACK,(i+1)*STACK));if(withSolo){const k=Math.floor(random()*3),at=14+Math.floor(random()*12);st[k].splice(at,0,{solo:true})}return st}
+function soloReveal(s){for(const st of s.stacks)for(let i=0;i<2&&i<st.length;i++)if(st[i]?.solo){st.splice(i,1);s.approved=true;i--}if(s.stacks.some(st=>st.length<2))s.phase='finished';return s}
+export function newSolo(random=Math.random){return soloReveal({phase:'playing',round:0,board:newBoard(),stacks:soloStacks(random,true),plans:makePlans(random),approved:false,reshuffles:0,v:5})}
+export function soloOffers(s){return s.stacks.map(st=>({n:st[1].n,a:st[0].a}))}
+// True when this move would complete a plan nobody has approved yet, which lets the player reshuffle.
+export function completesFirst(b,offers,m,planIds,approved){if(m?.pass)return false;try{const next=applyMove(b,offers,m);return checkPlans(next,planIds,approved).some(k=>!approved[k])}catch{return false}}
+export function soloPlay(s,m,random=Math.random){if(s.phase!=='playing')throw Error('The game is over.');const o=soloOffers(s),ap=[s.approved,s.approved,s.approved];s.board=applyMove(s.board,o,m);const first=checkPlans(s.board,s.plans,ap).some(k=>!ap[k]);s.round++;
+ if(isOver(s.board)){s.phase='finished';return s}
+ // The first player to complete a plan may reshuffle all 81 cards into three new stacks.
+ if(m.reshuffle&&first){s.stacks=soloStacks(random,!s.approved);s.reshuffles++}else for(const st of s.stacks)st.shift();
+ return soloReveal(s)}
+export const turnsLeft=s=>Math.min(...s.stacks.map(st=>st.length-1));
 // Multiplayer rooms.
 export function newRoom({code,uid,name,hostPlays=true,seconds=45,limit=20,auto=true,random=Math.random}){return {code,host:uid,hostName:name,hostPlays,seconds:seconds===0?0:Math.min(180,Math.max(15,Number(seconds)||45)),limit:Math.min(MAX_PLAYERS,Math.max(2,Number(limit)||20)),auto:!!auto,phase:'lobby',round:0,deal:makeDeal(random),plans:makePlans(random),approved:[false,false,false],players:hostPlays?{[uid]:{name,board:newBoard(),ready:false}}:{},deadline:0,remaining:0,paused:false,createdAt:Date.now()}}
 export function finalScores(r){const ids=Object.keys(r.players),bonus=tempBonuses(ids.map(id=>r.players[id].board.temps));return Object.fromEntries(ids.map((id,i)=>[id,score(r.players[id].board,{tempBonus:bonus[i]})]))}
-export function view(r,uid,now=Date.now()){const scores=r.phase==='finished'?finalScores(r):null;return {code:r.code,host:r.host===uid,hostName:r.hostName,phase:r.phase,round:r.round,offers:r.phase==='playing'?dealOffers(r.deal):[],plans:r.plans,approved:r.approved,seconds:r.seconds,limit:r.limit,auto:r.auto,paused:r.paused,deadline:r.deadline,remaining:r.remaining,serverNow:now,players:Object.entries(r.players).map(([id,p])=>({id,name:p.name,isHost:id===r.host,ready:p.ready,plans:p.board.plans.map(x=>x!=null),score:scores?scores[id]:null})),me:r.players[uid]?{name:r.players[uid].name,board:r.players[uid].board,ready:r.players[uid].ready}:null}}
+export function view(r,uid,now=Date.now()){const scores=r.phase==='finished'?finalScores(r):null;return {code:r.code,host:r.host===uid,hostName:r.hostName,phase:r.phase,round:r.round,offers:r.phase==='playing'?dealOffers(r.deal):[],reshuffled:r.reshuffledAt===r.round,plans:r.plans,approved:r.approved,seconds:r.seconds,limit:r.limit,auto:r.auto,paused:r.paused,deadline:r.deadline,remaining:r.remaining,serverNow:now,players:Object.entries(r.players).map(([id,p])=>({id,name:p.name,isHost:id===r.host,ready:p.ready,plans:p.board.plans.map(x=>x!=null),score:scores?scores[id]:null})),me:r.players[uid]?{name:r.players[uid].name,board:r.players[uid].board,ready:r.players[uid].ready}:null}}
 export function changeRoom(r,uid,op,data={},now=Date.now(),random=Math.random){const host=r.host===uid,p=r.players[uid];if(op==='join'){if(host||p)return r;if(r.phase!=='lobby')throw Error('Game already started.');if(Object.keys(r.players).length>=r.limit)throw Error('Room is full.');r.players[uid]={name:cleanName(data.name),board:newBoard(),ready:false};return r}if(!host&&!p)throw Error('Join the room first.');
  if(op==='start'){if(!host||r.phase!=='lobby')throw Error('Only the host can start.');if(!Object.keys(r.players).length)throw Error('At least one player is required.');r.phase='playing';r.deadline=r.seconds?now+r.seconds*1000:0;return r}
  if(op==='kick'){if(!host||r.phase!=='lobby'||data.id===r.host)throw Error('Cannot remove this player.');delete r.players[data.id];return r}
@@ -112,13 +120,14 @@ export function changeRoom(r,uid,op,data={},now=Date.now(),random=Math.random){c
  if(op==='resume'){if(!host||!r.paused)throw Error('Cannot resume.');r.paused=false;r.deadline=r.seconds?now+r.remaining:0;r.remaining=0;return r}
  if(r.paused)throw Error('Round is paused.');
  if(data.round!==r.round)throw Error('Round changed. Refresh your board.');
- if(op==='submit'){if(!p||p.ready)throw Error('Turn already submitted or not a player.');if(r.deadline&&now>=r.deadline)throw Error('Time expired.');p.board=applyMove(p.board,dealOffers(r.deal),data.move);p.ready=true;return r}
+ if(op==='submit'){if(!p||p.ready)throw Error('Turn already submitted or not a player.');if(r.deadline&&now>=r.deadline)throw Error('Time expired.');p.board=applyMove(p.board,dealOffers(r.deal),data.move);p.reshuffle=!!data.move?.reshuffle;p.ready=true;return r}
  if(op==='next'){const all=Object.values(r.players).every(p=>p.ready),expired=r.deadline>0&&now>=r.deadline;if(!host&&!(r.auto&&(all||expired)))throw Error('Only host may advance.');if(!all&&!expired&&!(host&&data.force))throw Error('Waiting for players.');
   const offers=dealOffers(r.deal),before=[...r.approved];
   // Timer house rule: anyone who didn't confirm in time takes a building permit refusal.
   for(const q of Object.values(r.players)){if(!q.ready)q.board=applyMove(q.board,offers,{pass:true},{force:true});q.ready=false}
   // Everyone who meets a plan in the same round scores the higher value.
-  for(const q of Object.values(r.players))for(const k of checkPlans(q.board,r.plans,before))r.approved[k]=true;
-  r.round++;if(Object.values(r.players).some(q=>isOver(q.board))){r.phase='finished';r.deadline=0}else{advanceDeal(r.deal,random);r.deadline=r.seconds?now+r.seconds*1000:0}return r}
+  // The first player(s) to complete a plan may choose to reshuffle all 81 cards and deal three new stacks.
+  let reshuffle=false;for(const q of Object.values(r.players)){const hit=checkPlans(q.board,r.plans,before);for(const k of hit)r.approved[k]=true;if(q.reshuffle&&hit.some(k=>!before[k]))reshuffle=true;q.reshuffle=false}
+  r.round++;if(Object.values(r.players).some(q=>isOver(q.board))){r.phase='finished';r.deadline=0}else{if(reshuffle){r.deal=makeDeal(random);r.reshuffledAt=r.round}else advanceDeal(r.deal,random);r.deadline=r.seconds?now+r.seconds*1000:0}return r}
  throw Error('Unknown game operation.')}
 export function cleanName(n){return String(n??'').trim().slice(0,24)||'Player'}

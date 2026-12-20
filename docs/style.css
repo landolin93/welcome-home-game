@@ -133,7 +133,7 @@ details[open] .chev{transform:rotate(180deg)}
 
 /* Construction cards */
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;perspective:800px}
-.card{position:relative;display:grid;grid-template-rows:1fr auto;padding:0;overflow:hidden;text-align:center;color:var(--ink);text-shadow:none;border-radius:18px;min-height:0;
+.card{position:relative;display:grid;grid-template-rows:1fr auto;grid-template-columns:100%;justify-content:stretch;align-items:stretch;padding:0;overflow:hidden;text-align:center;color:var(--ink);text-shadow:none;border-radius:18px;min-height:0;
   background:linear-gradient(160deg,#fffefa,#f4e9d1);box-shadow:0 0 0 1.5px #e3d3b0 inset,0 3px 0 #d6c39b,0 14px 24px -14px #3a2a0f88;transition:transform .15s,box-shadow .15s}
 .card:before{content:'';position:absolute;inset:0;background:linear-gradient(115deg,#fff9 0 16%,#fff0 34%);pointer-events:none;z-index:4;border-radius:inherit}
 button.card:hover:not(:disabled){transform:translateY(-3px) rotateX(4deg);filter:none}
@@ -147,19 +147,6 @@ button.card:hover:not(:disabled){transform:translateY(-3px) rotateX(4deg);filter
 .fx-name{line-height:1.15}
 .key{position:absolute;right:9px;top:8px;z-index:3;font-size:11px;font-weight:900;color:#b3a585;border:1px solid #e3d3b0;border-radius:6px;padding:0 5px;background:#fffdf7}
 .card:disabled{opacity:.6}.card.active:disabled{opacity:1}
-/* Solo: each card has a number half and an effect half */
-.card.solo .card-num,.card.solo .card-fx{cursor:pointer;position:relative;z-index:3;filter:none}
-.card.solo .use{display:block;font-size:10.5px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;margin-top:6px}
-.card.solo .card-num .use{color:var(--muted)}
-.card.solo .card-fx{flex-wrap:wrap;opacity:.5;transition:opacity .15s}
-.card.solo .card-fx .use{width:100%;margin-top:2px;opacity:.9}
-.card.solo:not(.use-num) .card-num b{opacity:.5;transform:scale(.88)}
-.card.solo.use-num .card-num{background:linear-gradient(#fff6d6,#ffe39a)}
-.card.solo.use-num .card-num b{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--gold-2),0 6px 12px -4px #3a2a0f66}
-.card.solo.use-num .card-num .use{color:#7a4b06}
-.card.solo.use-fx .card-fx{opacity:1;box-shadow:0 0 0 3px #fff inset}
-.card.solo.use-fx{box-shadow:0 0 0 3px var(--fx) inset,0 3px 0 #d6c39b,0 14px 24px -14px #3a2a0f88}
-.card.solo.use-num{box-shadow:0 0 0 3px var(--gold-2) inset,0 3px 0 #d6c39b,0 14px 24px -14px #3a2a0f88}
 .hint{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px;color:var(--ink-2);padding:10px 12px;border-radius:14px;background:#fbf4e4;border:1px solid var(--line)}
 .offsets{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
 .offsets .caption{font-weight:800;margin-right:4px}
@@ -226,6 +213,10 @@ button.card:hover:not(:disabled){transform:translateY(-3px) rotateX(4deg);filter
 .actionbar{position:sticky;bottom:0;z-index:10;margin:16px -20px -20px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;flex-wrap:wrap;
   background:linear-gradient(#fffdf8e6,#fff8ea);backdrop-filter:blur(8px);border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius)}
 .actionbar .primary{flex:1;min-width:200px}
+.reshuffle{width:100%;display:flex;align-items:flex-start;gap:10px;margin:0;padding:10px 12px;border-radius:14px;background:linear-gradient(#fff4d1,#ffe6a3);box-shadow:0 0 0 1.5px #e8b84a inset;font-size:14px;font-weight:600;color:#5a3d05;cursor:pointer}
+.reshuffle input{margin-top:2px;flex:none}
+.reshuffle b{display:inline-flex;align-items:center;gap:6px;margin-right:4px}
+.reshuffle .ic{width:16px;height:16px}
 .actionbar .status{flex:1;font-weight:800;display:flex;align-items:center;gap:10px}
 
 /* City plans */
@@ -356,7 +347,6 @@ dialog p{margin:8px 0;font-size:15px}
   .card-fx{flex-direction:column;gap:3px;padding:6px 4px;font-size:10.5px;text-align:center;justify-content:center}
   .medal{width:34px;height:34px}.medal .art{width:28px;height:28px}
   .key{display:none}
-  .card.solo .use{font-size:9px;margin-top:3px}
   .hint{font-size:13px;padding:8px 10px}
   .board{padding:8px 6px 6px;margin-top:10px;border-radius:14px}
   .street{margin-bottom:8px}

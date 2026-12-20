@@ -1,9 +1,9 @@
-import {STREETS,ACTIONS,LOTS,POOL_TRACK,BIS_TRACK,REFUSAL_TRACK,ESTATE_TRACK,TEMP_MAX,SOLO_TEMP_MIN,planById,newBoard,legal,legalNumbers,hasMove,placeAddress,actionTargets,estateList,applyMove,checkPlans,score,soloTempBonus,compareRank,newSolo,soloOffers,soloPlay,cardsLeft,cleanName,location as lotLocation} from './engine.mjs';
+import {STREETS,ACTIONS,LOTS,POOL_TRACK,BIS_TRACK,REFUSAL_TRACK,ESTATE_TRACK,TEMP_MAX,SOLO_TEMP_MIN,planById,newBoard,legal,legalNumbers,hasMove,placeAddress,actionTargets,estateList,applyMove,checkPlans,score,soloTempBonus,compareRank,newSolo,soloOffers,soloPlay,turnsLeft,completesFirst,cleanName,location as lotLocation} from './engine.mjs';
 import {firebaseConfig,region,useEmulators} from './config.js';
 
 const app=document.querySelector('#app'),$=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const storeKey='alder-avenue-v4';
+const storeKey='alder-avenue-v5';
 const clone=x=>JSON.parse(JSON.stringify(x));
 
 /* ---------- Line icons for controls ---------- */
@@ -71,11 +71,11 @@ const PROMPT={pool:'Fill the pool on the house you just numbered.',park:'Plant t
 const NO_TARGET={pool:'This house has no planned pool, so no pool gets built. Confirm to keep your number.',park:'This street’s parks are all built. Confirm to keep your number.',fence:'There’s nowhere left for a fence. Confirm to keep your number.',value:'Every estate value is maxed out. Confirm to keep your number.',temp:'Your temp track is full. Confirm to keep your number.',bis:'No empty house sits next to a number you could copy. Confirm to keep your number.'};
 
 /* ---------- State ---------- */
-let room=null,solo=null,code=null,project=0,numCard=0,effCard=1,n=null,index=null,ability=false,target=null,error='',busy=false,polling=false,epoch=0,hostScreen=false,clockOffset=0,poll=null,call=null,qrLoaded=null,toastTimer=null;
+let room=null,solo=null,code=null,project=0,reshuffle=false,n=null,index=null,ability=false,target=null,error='',busy=false,polling=false,epoch=0,hostScreen=false,clockOffset=0,poll=null,call=null,qrLoaded=null,toastTimer=null;
 let local={};try{local=JSON.parse(localStorage.getItem(storeKey))||{}}catch{}
-solo=local.solo?.v===4?local.solo:null;code=local.code||null;
+solo=local.solo?.v===5?local.solo:null;code=local.code||null;
 const save=()=>{try{localStorage.setItem(storeKey,JSON.stringify({solo,code}))}catch{}};
-const reset=()=>{project=0;numCard=0;effCard=1;n=null;index=null;ability=false;target=null};
+const reset=()=>{project=0;reshuffle=false;n=null;index=null;ability=false;target=null};
 function fail(e){error=e?.message||String(e);const node=$('#error');if(node)node.textContent=error;else render()}
 function toast(msg){const t=$('#toast');if(!t)return;t.innerHTML=ic('check')+'<span>'+esc(msg)+'</span>';t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},2800)}
 
@@ -92,25 +92,26 @@ function join(){const c=$('#joincode').value.trim().toUpperCase();if(!/^[A-HJ-NP
 
 /* ---------- Turn flow ---------- */
 function offers(){return solo?soloOffers(solo):room?.offers}
-function choice(){return solo?soloOffers(solo).findIndex(o=>o.num===numCard&&o.eff===effCard):project}
+function choice(){return project}
 function currentBoard(){return solo?solo.board:room?.me?.board}
 function planIds(){return solo?solo.plans:room.plans}
 function approvedList(){return solo?[solo.approved,solo.approved,solo.approved]:room.approved}
 function isLocked(){return !!(room&&(room.me?.ready||room.paused||(room.deadline&&Date.now()+clockOffset>=room.deadline)))}
 function inGame(){return !!(solo?.phase==='playing'||(room?.phase==='playing'&&room.me&&!hostScreen))}
-const clearPlacement=()=>{n=null;index=null;ability=false;target=null;error=''};
+const clearPlacement=()=>{n=null;index=null;ability=false;target=null;reshuffle=false;error=''};
 function selectOffer(i){if(isLocked()||!offers()?.[i])return;project=i;clearPlacement();render()}
-function pickNum(i){if(!solo?.draw[i])return;if(i===effCard)effCard=numCard;numCard=i;clearPlacement();render()}
-function pickEff(i){if(!solo?.draw[i])return;if(i===numCard)numCard=effCard;effCard=i;clearPlacement();render()}
 function chooseNumber(v){n=v;index=null;ability=false;target=null;render()}
 // Tapping a house writes the number and goes straight to the effect step.
 function chooseLot(i){index=i;error='';continueAbility()}
 function chooseTarget(t){target=t;render()}
+// The move as it will be submitted (effect only if a valid target is chosen).
+function pendingMove(skip=false){const o=offers(),c=choice();return {choice:c,n:n??o[c].n,index,target:skip?null:target}}
+const canReshuffle=m=>completesFirst(currentBoard(),offers(),m,planIds(),approvedList());
 function continueAbility(){if(index===null)return render();ability=true;target=null;try{const o=offers(),c=choice(),m={choice:c,n:n??o[c].n,index},b=placeAddress(currentBoard(),o,m),t=actionTargets(b,o[c],m);if(t.length===1&&o[c].a!=='bis')target=t[0].id}catch(e){ability=false;index=null;error=e.message}render()}
 function undo(){clearPlacement();render()}
-async function submit(pass=false,skip=false){const o=offers(),c=choice(),b=currentBoard(),m=pass?{pass:true}:{choice:c,n:n??o[c].n,index,target:skip?null:target};
- if(solo){try{const before=liveScore(b).total,plansBefore=b.plans.map(x=>x!=null);soloPlay(solo,m);const nb=solo.board,gained=liveScore(nb).total-before,newPlans=nb.plans.map((x,k)=>x!=null&&!plansBefore[k]?k:-1).filter(k=>k>=0);reset();save();render();
-  toast(newPlans.length?'City plan n°'+(newPlans[0]+1)+' complete! +'+nb.plans[newPlans[0]]:(pass?'Building permit refused':'House built')+' · '+(gained>=0?'+':'−')+Math.abs(gained)+' pts')}catch(e){fail(e)}}
+async function submit(pass=false,skip=false){const b=currentBoard(),m=pass?{pass:true}:pendingMove(skip);if(!pass&&reshuffle&&canReshuffle(m))m.reshuffle=true;
+ if(solo){try{const before=liveScore(b).total,plansBefore=b.plans.map(x=>x!=null);const shuffles=solo.reshuffles;soloPlay(solo,m);const nb=solo.board,gained=liveScore(nb).total-before,newPlans=nb.plans.map((x,k)=>x!=null&&!plansBefore[k]?k:-1).filter(k=>k>=0);reset();save();render();
+  toast(newPlans.length?'City plan n°'+(newPlans[0]+1)+' complete! +'+nb.plans[newPlans[0]]+(solo.reshuffles>shuffles?' · deck reshuffled':''):(pass?'Building permit refused':'House built')+' · '+(gained>=0?'+':'−')+Math.abs(gained)+' pts')}catch(e){fail(e)}}
  else if(await act('submit',{round:room.round,move:m}))toast('Turn confirmed. Waiting for the others.')}
 function advance(){const all=room.players.every(p=>p.ready),expired=room.deadline&&Date.now()+clockOffset>=room.deadline;if(!all&&!expired&&!confirm('Advance now? Anyone who hasn’t confirmed takes a building permit refusal.'))return;act('next',{round:room.round,force:!all&&!expired})}
 function invite(){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',room.code);return u.href}
@@ -145,9 +146,6 @@ function lobby(){return '<section class="panel stack lobby"><div class="spread">
 // Multiplayer: each stack shows a number with the effect flipped beside it.
 function card(o,i,active,disabled){const a=ACTIONS[o.a];return '<button class="card '+(active?'active':'')+'" data-offer="'+i+'" style="--fx:'+a.color+'" aria-pressed="'+active+'" aria-label="Combination '+(i+1)+': house '+o.n+' with '+a.name+'" '+(disabled?'disabled':'')+'><span class="card-num"><b>'+o.n+'</b></span><span class="card-fx"><span class="medal">'+art(o.a)+'</span><span class="fx-name">'+a.name+'</span></span><span class="key">'+(i+1)+'</span></button>'}
 function cards(o,disabled=false){return '<div class="cards" role="group" aria-label="This turn’s combinations">'+o.map((x,i)=>card(x,i,i===project,disabled)).join('')+'</div>'}
-// Solo: three drawn cards; pick one for its number and a different one for its effect.
-function soloCards(disabled){return '<div class="cards solo-cards" role="group" aria-label="Your three cards">'+solo.draw.map((c,i)=>{const a=ACTIONS[c.a],isN=i===numCard,isE=i===effCard;return '<div class="card solo '+(isN?'use-num':'')+' '+(isE?'use-fx':'')+'" style="--fx:'+a.color+'"><button class="card-num" data-num="'+i+'" aria-pressed="'+isN+'" aria-label="Use number '+c.n+'" '+(disabled?'disabled':'')+'><b>'+c.n+'</b><span class="use">'+(isN?'Number ✓':'Use number')+'</span></button><button class="card-fx" data-eff="'+i+'" aria-pressed="'+isE+'" aria-label="Use effect '+a.name+'" '+(disabled?'disabled':'')+'><span class="medal">'+art(c.a)+'</span><span class="fx-name">'+a.name+'</span><span class="use">'+(isE?'Effect ✓':'Use effect')+'</span></button></div>'}).join('')+'</div>'}
-
 function planCard(id,k,mine,approved){const p=planById(id);if(!p)return '';const done=mine!=null;
  const houses=p.sizes.map(s=>'<span class="est" title="'+s+'-house estate">'+'<i></i>'.repeat(s)+'<b>'+s+'</b></span>').join('');
  const status=done?'<span class="plan-status done">'+ic('check')+'Done · +'+mine+'</span>':approved?'<span class="plan-status taken">'+ic('stamp')+'Approved · now '+p.lo+'</span>':'<span class="plan-status open">First to finish: '+p.hi+'</span>';
@@ -200,18 +198,18 @@ function game(){const b=currentBoard(),o=offers(),round=solo?solo.round:room.rou
  const base=liveScore(b).total,sc=liveScore(shown),delta=sc.total-base,noMove=!locked&&!ability&&!hasMove(b,o),valid=target!==null&&targets.some(t=>t.id===target);
  const placedStreet=index!==null?lotLocation(index)?.r??-1:-1;
  const st=(k,t,state)=>'<div class="step '+state+'"><span class="n">'+(state==='done'?'✓':k)+'</span><span class="t">'+t+'</span></div>';
- const steps='<div class="steps">'+st(1,solo?'Pick 2 cards':'Pick a combo','done')+st(2,'Number a house',locked||ability?'done':'on')+st(3,'Use the effect',locked?'done':ability?'on':'')+'</div>';
+ const steps='<div class="steps">'+st(1,'Pick a card','done')+st(2,'Number a house',locked||ability?'done':'on')+st(3,'Use the effect',locked?'done':ability?'on':'')+'</div>';
  const dl=delta?' · '+(delta>0?'+':'−')+Math.abs(delta):'';
  let bar;
  if(locked)bar='<div class="actionbar"><span class="status">'+ic(room.paused?'pause':room.me.ready?'check':'clock')+(room.paused?'The host paused the game.':room.me.ready?'Turn confirmed. Waiting for the next turn…':'Time’s up. Waiting for the next turn…')+'</span></div>';
- else if(ability)bar='<div class="actionbar"><button class="primary big" data-do="'+(valid?'submit':'skip')+'" '+(!valid&&!canSkip?'disabled':'')+'>'+ic('check')+(valid||!targets.length?'Confirm turn':'Confirm without effect')+dl+'</button>'+(valid?'<button class="soft" data-do="skip" '+(!canSkip?'disabled':'')+'>'+ic('skip')+'Skip effect</button>':'')+'<button class="ghost" data-do="undo">'+ic('undo')+'Undo</button></div>';
+ else if(ability)bar='<div class="actionbar">'+(canReshuffle(pendingMove(!valid))?'<label class="reshuffle"><input type="checkbox" id="reshuffle" '+(reshuffle?'checked':'')+'><span><b>'+ic('cards')+'You’re first to finish a city plan!</b> Reshuffle all 81 cards and deal new stacks after this turn.</span></label>':'')+'<button class="primary big" data-do="'+(valid?'submit':'skip')+'" '+(!valid&&!canSkip?'disabled':'')+'>'+ic('check')+(valid||!targets.length?'Confirm turn':'Confirm without effect')+dl+'</button>'+(valid?'<button class="soft" data-do="skip" '+(!canSkip?'disabled':'')+'>'+ic('skip')+'Skip effect</button>':'')+'<button class="ghost" data-do="undo">'+ic('undo')+'Undo</button></div>';
  else if(noMove)bar='<div class="actionbar"><button class="primary big danger" data-do="pass">'+ic('miss')+'Take a building permit refusal</button></div>';
- else{const fits=legalNumbers(c,b).some(v=>Array.from({length:LOTS},(_,k)=>k).some(k=>legal(b,k,v)));bar='<div class="actionbar"><button class="primary big" data-do="continue" disabled>'+ic(fits?'plus':'x')+(fits?'Tap a glowing house to build '+num:num+' doesn’t fit anywhere. Try another '+(solo?'card':'combo')+'.')+'</button></div>'}
+ else{const fits=legalNumbers(c,b).some(v=>Array.from({length:LOTS},(_,k)=>k).some(k=>legal(b,k,v)));bar='<div class="actionbar"><button class="primary big" data-do="continue" disabled>'+ic(fits?'plus':'x')+(fits?'Tap a glowing house to build '+num:num+' doesn’t fit anywhere. Try another '+'card'+'.')+'</button></div>'}
  const hint=!ability&&!locked?'<p class="hint">'+art(c.a,'mini')+'<span><b>'+num+' + '+ACTIONS[c.a].name+':</b> '+HINT[c.a]+'</span></p>'+(c.a==='temp'?'<div class="offsets"><span class="caption">Build as</span>'+legalNumbers(c,b).map(v=>'<button class="'+(num===v?'':'ghost')+'" data-number="'+v+'" aria-pressed="'+(num===v)+'">'+v+'</button>').join('')+'</div>':''):'';
  const warn=noMove?'<p class="notice warn" style="margin-top:12px">'+ic('miss')+'None of these combinations fits on your streets, so you must take a building permit refusal ('+(b.misses===0?'free':b.misses===1?'−3':'−5 and the game ends')+').</p>':'';
- const sub=solo?'<span class="pill">'+ic('cards')+cardsLeft(solo)+' cards left</span>'+(solo.approved?'<span class="pill warn">'+ic('stamp')+'Solo card drawn: plans score low</span>':''):'';
+ const sub=solo?'<span class="pill">'+ic('cards')+turnsLeft(solo)+' turns left</span>'+(solo.approved?'<span class="pill warn">'+ic('stamp')+'Solo card drawn: plans score low</span>':''):(room.reshuffled?'<span class="pill">'+ic('cards')+'Deck reshuffled</span>':'');
  return '<div class="game-head"><div><p class="eyebrow">'+(solo?'Solo game':'Room '+esc(room.code))+'</p><div class="row"><h2>Turn '+(round+1)+'</h2>'+sub+'</div></div><div class="head-stats">'+(room?'<div class="stat"><span class="caption">Time</span><b class="clock" id="clock"></b></div>':'')+'<div class="stat"><span class="caption">'+(ability&&delta?'After this turn':'Score')+'</span><b>'+sc.total+'</b>'+(ability&&delta?'<span class="delta">'+(delta>0?'+':'−')+Math.abs(delta)+'</span>':'')+'</div></div></div>'
- +'<div class="game-layout"><section class="panel play">'+steps+(solo?soloCards(locked):cards(o,locked))+hint+warn+(ability&&!locked?abilityPanel(c,targets,num):'')+boardHTML(shown,num,locked||ability,ability?targets:[],ability?c.a:'',placedStreet)+'<p class="error" id="error" style="margin-top:10px">'+esc(error)+'</p>'+bar+'</section>'
+ +'<div class="game-layout"><section class="panel play">'+steps+cards(o,locked)+hint+warn+(ability&&!locked?abilityPanel(c,targets,num):'')+boardHTML(shown,num,locked||ability,ability?targets:[],ability?c.a:'',placedStreet)+'<p class="error" id="error" style="margin-top:10px">'+esc(error)+'</p>'+bar+'</section>'
  +'<aside class="sidebar">'+hostPanel()+'<section class="panel side-card"><h3>'+ic('flag')+'City plans</h3>'+plansStrip(shown)+'</section>'+sheet(shown)+'</aside></div>'}
 
 function finished(){const b=currentBoard();
@@ -228,9 +226,10 @@ function render(){$('#exit').hidden=!(room||solo||code);$('#mode').textContent=s
 
 /* ---------- Events ---------- */
 const actions={host,join,solo:startSolo,share,start:()=>act('start'),pause:()=>act('pause'),resume:()=>act('resume'),next:advance,screen:()=>{hostScreen=!hostScreen;render()},submit:()=>submit(),skip:()=>submit(false,true),continue:continueAbility,back:undo,pass:()=>submit(true),undo,exit:leave};
-app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;if(d.do)actions[d.do]?.();else if(d.offer!==undefined)selectOffer(+d.offer);else if(d.num!==undefined)pickNum(+d.num);else if(d.eff!==undefined)pickEff(+d.eff);else if(d.number!==undefined)chooseNumber(+d.number);else if(d.target!==undefined)chooseTarget(d.target);else if(d.lot!==undefined)chooseLot(+d.lot);else if(d.kick&&confirm('Remove this player?'))act('kick',{id:d.kick})});
+app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;if(d.do)actions[d.do]?.();else if(d.offer!==undefined)selectOffer(+d.offer);else if(d.number!==undefined)chooseNumber(+d.number);else if(d.target!==undefined)chooseTarget(d.target);else if(d.lot!==undefined)chooseLot(+d.lot);else if(d.kick&&confirm('Remove this player?'))act('kick',{id:d.kick})});
+app.addEventListener('change',e=>{if(e.target?.id==='reshuffle')reshuffle=!!e.target.checked});
 document.addEventListener?.('keydown',e=>{if(e.target?.matches?.('input,select,textarea')||$('#rules')?.open||!inGame()||e.metaKey||e.ctrlKey||e.altKey)return;
- if(['1','2','3'].includes(e.key)){solo?pickNum(+e.key-1):selectOffer(+e.key-1);e.preventDefault()}
+ if(['1','2','3'].includes(e.key)){selectOffer(+e.key-1);e.preventDefault()}
  else if(e.key==='Escape'&&(index!==null||ability)){undo();e.preventDefault()}
  else if(e.key==='Enter'&&!e.target?.matches?.('button')){const p=$('#app .actionbar .primary:not(:disabled)');if(p?.click){p.click();e.preventDefault()}}});
 $('#help').onclick=()=>$('#rules').showModal();$('#close-help').onclick=()=>$('#rules').close();$('#exit').onclick=leave;
