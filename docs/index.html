@@ -3,19 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f3a32">
+<meta name="theme-color" content="#173a2e">
 <title>Alder & Avenue</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f3a32'/%3E%3Cpath d='M6 15 16 7l10 8v11H6z' fill='%23f3c766'/%3E%3Crect x='13' y='18' width='6' height='8' fill='%231f3a32'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23173a2e'/%3E%3Cpath d='M5 16 16 6l11 10z' fill='%23f08a6c'/%3E%3Crect x='8' y='16' width='16' height='11' fill='%23fff6e6'/%3E%3Crect x='14' y='20' width='4' height='7' fill='%23c8452f'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- Shared gradients for every illustration on the page -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+ <defs>
+  <linearGradient id="g-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9edc78"/><stop offset="1" stop-color="#5fae4c"/></linearGradient>
+  <pattern id="g-mow" width="8" height="64" patternUnits="userSpaceOnUse"><rect width="4" height="64" fill="#fff"/></pattern>
+  <linearGradient id="g-water" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9ff0ff"/><stop offset=".45" stop-color="#38bdf0"/><stop offset="1" stop-color="#1477c2"/></linearGradient>
+  <linearGradient id="g-dry" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f3f6"/><stop offset="1" stop-color="#c7dbe3"/></linearGradient>
+  <linearGradient id="g-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf1"/><stop offset="1" stop-color="#eadcc3"/></linearGradient>
+  <linearGradient id="g-roof0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9b7a"/><stop offset="1" stop-color="#c2412b"/></linearGradient>
+  <linearGradient id="g-roof1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd39a"/><stop offset="1" stop-color="#2a7547"/></linearGradient>
+  <linearGradient id="g-roof2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc3ee"/><stop offset="1" stop-color="#25659a"/></linearGradient>
+  <linearGradient id="g-roofgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#df9a1f"/></linearGradient>
+  <radialGradient id="g-glow" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#fff6c8"/><stop offset="1" stop-color="#ffc23d"/></radialGradient>
+  <radialGradient id="g-canopy" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#a6ec8e"/><stop offset=".6" stop-color="#4cae55"/><stop offset="1" stop-color="#2b7a3a"/></radialGradient>
+  <linearGradient id="g-wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e2a36a"/><stop offset="1" stop-color="#a8683a"/></linearGradient>
+  <linearGradient id="g-hat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd25c"/><stop offset="1" stop-color="#f08c1d"/></linearGradient>
+  <linearGradient id="g-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b88cf0"/><stop offset="1" stop-color="#6c3bb3"/></linearGradient>
+  <linearGradient id="g-pink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8fb0"/><stop offset="1" stop-color="#c72f5c"/></linearGradient>
+  <linearGradient id="g-pool" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="#9ef0ff"/><stop offset=".45" stop-color="#2fb6ec"/><stop offset="1" stop-color="#0f68b0"/></linearGradient>
+  <linearGradient id="g-empty" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="#eef6f8"/><stop offset="1" stop-color="#c2d8e1"/></linearGradient>
+  <pattern id="g-tiles" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><path d="M2.6 0H0V2.6" fill="none" stroke="#fff" stroke-width=".35"/></pattern>
+  <pattern id="g-deck" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#efe3c8"/><path d="M4 0H0V4" fill="none" stroke="#d9c7a1" stroke-width=".35"/></pattern>
+ </defs>
+</svg>
 <header class="topbar">
   <a class="brand" href="./" aria-label="Alder and Avenue home">
-    <span class="brandmark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M6 15 16 7l10 8v11H6z" fill="currentColor"/><rect x="13" y="18" width="6" height="8" fill="#1f3a32"/></svg></span>
+    <span class="brandmark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 16 16 5l12 11z" fill="url(#g-roof0)"/><rect x="7" y="16" width="18" height="12" rx="1" fill="url(#g-wall)"/><rect x="13.5" y="20" width="5" height="8" rx="1" fill="#c2412b"/></svg></span>
     <span>Alder <em>&amp;</em> Avenue</span>
   </a>
   <div class="head-actions">
-    <span id="mode" class="pill">Neighborhood strategy</span>
+    <span id="mode" class="pill">Neighborhood builder</span>
     <button id="help" class="ghost icon-btn" aria-label="How to play"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span class="lbl">How to play</span></button>
     <button id="exit" class="ghost icon-btn" aria-label="Exit game" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span class="lbl">Exit</span></button>
   </div>
@@ -24,22 +48,21 @@
 <div id="toast" class="toast" role="status" hidden></div>
 <dialog id="rules" aria-labelledby="rules-title">
   <div class="dialog-head"><h2 id="rules-title">How to play</h2><button class="ghost icon-btn" id="close-help" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-  <p class="lede">Build the best neighborhood over 24 rounds. Everyone plays the same three offers each round, at the same time.</p>
+  <p class="lede">You are a 1950s architect with three empty streets. Everyone plays at the same time with the same cards.</p>
+  <h3>Each turn</h3>
   <ol class="howto">
-    <li><b>Pick an offer.</b> Each one is an address number paired with a project.</li>
-    <li><b>Place the address</b> on any glowing lot. Addresses on a street must go up from left to right.</li>
-    <li><b>Use the project</b> or skip it, then confirm. You can undo until you confirm.</li>
+    <li><b>Pick a combination</b>: a house number plus an effect. In a solo game you draw three cards and use the number from one and the effect from another.</li>
+    <li><b>Write the number in an empty house.</b> On each street, numbers must go up from left to right and can’t repeat. You can leave gaps and fill them later.</li>
+    <li><b>Use the effect</b> if you want to, then confirm.</li>
   </ol>
-  <h3>Projects</h3>
+  <p>If none of the combinations fits anywhere, you take a <b>building permit refusal</b>. The second costs 3 points, the third costs 5 and ends the game.</p>
+  <h3>Effects</h3>
   <div id="action-rules" class="rule-list"></div>
-  <h3>Scoring</h3>
-  <ul class="scoring">
-    <li>Each house you build: <b>1</b> · each full street: <b>5</b></li>
-    <li>Completed estates (1–5 houses between fences): <b>2 per house</b> + appraisal bonus</li>
-    <li>City plans: bonus points when you meet the goal</li>
-    <li>Each Bis or missed turn: <b>−2</b></li>
-  </ul>
-  <p class="caption">The game ends after 24 rounds, or after the round in which someone fills every lot. Tied scores share a rank.</p>
+  <h3>Estates and city plans</h3>
+  <p>Fences split each street into <b>estates</b>. An estate counts once all of its 1–6 houses are numbered. City plans ask for certain estates. The first players to complete a plan score the higher value; later players score the lower one. Estates used for a plan are locked.</p>
+  <h3>End of the game</h3>
+  <p>The game ends after the turn in which someone takes a third refusal, completes all three city plans, or numbers every house. Add up plans, parks, pools, temps and estates, then subtract Bis and refusals. Ties go to the most completed estates, then the most 1-house estates, and so on.</p>
+  <p class="caption">Solo: the game also ends when the deck runs out. The Solo card is shuffled into the second half of the deck; once it’s drawn, plans score their lower value. Six or more temps earn 7 points.</p>
 </dialog>
 <script type="module" src="app.mjs"></script>
 </body>
